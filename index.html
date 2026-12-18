@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Sleepy Owl Quiet Game</title>
+<style>
+  :root {
+    --bg1: #0b1d3a;
+    --bg2: #1d3f72;
+    --card: rgba(255,255,255,0.10);
+    --text: #f4f8ff;
+    --good: #5ee08a;
+    --bad: #ff6b6b;
+    --gold: #ffd54a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--text);
+    background: linear-gradient(180deg, var(--bg1), var(--bg2));
+    user-select: none; -webkit-user-select: none;
+  }
+  #snow { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
+  .app {
+    position: relative; z-index: 1; height: 100%;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 14px 20px 18px; gap: 10px;
+  }
+  .topbar { width: 100%; max-width: 900px; display: flex; align-items: center; gap: 12px; }
+  .goal {
+    flex: 1; background: var(--card); border-radius: 16px; padding: 8px 14px;
+  }
+  .goal-label { font-size: 15px; display: flex; justify-content: space-between; margin-bottom: 5px; }
+  .bar { height: 18px; background: rgba(255,255,255,0.18); border-radius: 10px; overflow: hidden; }
+  .bar > div { height: 100%; width: 0%; background: linear-gradient(90deg, #ffd54a, #ff9f43); transition: width .6s ease; }
+  .gear {
+    width: 48px; height: 48px; border-radius: 50%; border: none; font-size: 24px;
+    background: var(--card); color: var(--text);
+  }
+  .stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; width: 100%; }
+  #owlWrap { position: relative; line-height: 1; }
+  #owl { font-size: min(27vh, 36vw); display: inline-block; padding-bottom: 2vh; transition: filter .4s, transform .3s; }
+  #zzz { position: absolute; top: -4%; right: -22%; font-size: min(10vh, 12vw); opacity: 0; }
+  #alert { position: absolute; top: -2%; right: -14%; font-size: min(12vh, 14vw); opacity: 0; }
+  .sleeping #owl { filter: brightness(.75) saturate(.8); animation: breathe 3.4s ease-in-out infinite; }
+  .sleeping #zzz { opacity: 1; animation: floatz 3s ease-in-out infinite; }
+  .stirring #owl { filter: brightness(.95); animation: wobble 1s ease-in-out infinite; }
+  .awake #owl { filter: brightness(1.15) saturate(1.2); animation: shake .35s linear infinite; }
+  .awake #alert { opacity: 1; animation: pop .5s ease-in-out infinite alternate; }
+  @keyframes breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+  @keyframes floatz { 0% { transform: translate(0,0); opacity: .2; } 50% { opacity: 1; } 100% { transform: translate(18px,-26px); opacity: .1; } }
+  @keyframes wobble { 0%,100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+  @keyframes shake { 0%,100% { transform: translateX(-6px) rotate(-3deg); } 50% { transform: translateX(6px) rotate(3deg); } }
+  @keyframes pop { from { transform: scale(.85); } to { transform: scale(1.15); } }
+  #caption { font-size: min(5vh, 38px); font-weight: 700; text-align: center; margin-top: 14px; text-shadow: 0 2px 8px rgba(0,0,0,.4); min-height: 1.3em; }
+  #sub { font-size: min(3vh, 22px); opacity: .85; text-align: center; margin-top: 2px; min-height: 1.3em; }
+
+  .meterWrap { width: 100%; max-width: 900px; }
+  .meter { position: relative; height: 34px; background: rgba(255,255,255,0.16); border-radius: 18px; overflow: visible; }
+  #meterFill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; border-radius: 18px; background: var(--good); transition: background .15s; }
+  #marker { position: absolute; top: -6px; bottom: -6px; width: 4px; background: #fff; border-radius: 2px; left: 55%; box-shadow: 0 0 6px rgba(255,255,255,.8); }
+  .meterLabels { display: flex; justify-content: space-between; font-size: 14px; opacity: .8; margin-top: 4px; }
+
+  .controls { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    border: none; border-radius: 18px; padding: 16px 34px; font-size: 24px; font-weight: 700;
+    color: #10213f; background: var(--gold); box-shadow: 0 5px 0 #c99a1b; cursor: pointer;
+  }
+  .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #c99a1b; }
+  .btn.green { background: var(--good); box-shadow: 0 5px 0 #2f9f56; }
+  .btn.red { background: var(--bad); box-shadow: 0 5px 0 #b83a3a; color: #fff; }
+  .btn.grey { background: #cfd8e8; box-shadow: 0 5px 0 #8f9bb3; }
+  .hidden { display: none !important; }
+
+  #results {
+    position: absolute; inset: 0; z-index: 5; background: rgba(8,16,36,.82);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 20px;
+  }
+  #starsBig { font-size: min(18vh, 14vw); letter-spacing: .05em; }
+  #resTitle { font-size: min(7vh, 48px); font-weight: 800; }
+  #resPct { font-size: min(4vh, 28px); opacity: .9; }
+  #reward { font-size: min(5vh, 34px); color: var(--gold); font-weight: 800; }
+
+  #settings {
+    position: absolute; inset: 0; z-index: 10; background: rgba(8,16,36,.92); overflow: auto;
+    display: flex; justify-content: center; padding: 20px;
+  }
+  .panel { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 14px; }
+  .panel h2 { margin: 0 0 4px; }
+  .row { background: var(--card); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .row label { font-weight: 700; }
+  .row small { opacity: .75; line-height: 1.35; }
+  .row input[type=range] { width: 100%; }
+  .row input[type=number], .row input[type=text] {
+    font-size: 20px; padding: 8px 10px; border-radius: 10px; border: none; width: 100%;
+  }
+  .row .btn { font-size: 18px; padding: 12px 20px; }
+  #micMsg { color: #ffd0d0; font-size: 18px; max-width: 700px; text-align: center; }
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+
+<div class="app" id="app">
+  <div class="topbar">
+    <div class="goal">
+      <div class="goal-label"><span>⭐ Class stars</span><span id="goalText">0 / 15</span></div>
+      <div class="bar"><div id="goalFill"></div></div>
+    </div>
+    <button class="gear" id="gearBtn" aria-label="Settings">⚙️</button>
+  </div>
+
+  <div class="stage" id="stage">
+    <div id="owlWrap">
+      <span id="owl">🦉</span>
+      <span id="zzz">💤</span>
+      <span id="alert">❗</span>
+    </div>
+    <div id="caption">Keep the owl asleep!</div>
+    <div id="sub">Quiet voices help the owl sleep.</div>
+    <div id="micMsg" class="hidden"></div>
+  </div>
+
+  <div class="meterWrap">
+    <div class="meter">
+      <div id="meterFill"></div>
+      <div id="marker"></div>
+    </div>
+    <div class="meterLabels"><span>🤫 Quiet</span><span>Too loud 📢</span></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn green" id="startBtn">▶ Start Round</button>
+    <button class="btn red hidden" id="stopBtn">■ End Round</button>
+  </div>
+</div>
+
+<div id="results" class="hidden">
+  <div id="resTitle">Great job!</div>
+  <div id="starsBig">⭐⭐⭐</div>
+  <div id="resPct"></div>
+  <div id="reward" class="hidden"></div>
+  <div class="controls">
+    <button class="btn green" id="nextBtn">Next Round</button>
+    <button class="btn" id="newGoalBtn">Start New Goal</button>
+  </div>
+</div>
+
+<div id="settings" class="hidden">
+  <div class="panel">
+    <h2>Teacher settings</h2>
+
+    <div class="row">
+      <label>Quiet line (how sensitive)</label>
+      <input type="range" id="thresh" min="5" max="95" step="1">
+      <small>Drag right if the owl wakes too easily. Drag left if it sleeps through noise. The white line on the meter shows where it sits.</small>
+    </div>
+
+    <div class="row">
+      <label>Calibrate (recommended each time you move the iPad)</label>
+      <button class="btn grey" id="calBtn">Calibrate for 5 seconds</button>
+      <small>Do a normal take while the class is perfectly silent: you give instructions and the performer talks or sings as usual. The game sets the quiet line just above your voices.</small>
+      <div id="calStatus"></div>
+    </div>
+
+    <div class="row">
+      <label>Settling time at the start of each round (seconds)</label>
+      <input type="number" id="graceIn" min="0" max="15">
+      <small>Noise in this window isn't counted, so kids can settle in.</small>
+    </div>
+
+    <div class="row">
+      <label>Stars needed for the class reward</label>
+      <input type="number" id="goalIn" min="1" max="100">
+    </div>
+
+    <div class="row">
+      <label>Reward</label>
+      <input type="text" id="rewardIn" maxlength="60">
+    </div>
+
+    <div class="row">
+      <button class="btn red" id="resetBtn">Reset class stars to 0</button>
+    </div>
+
+    <div class="row">
+      <button class="btn green" id="closeSet">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- storage ---------- */
+  function load(k, d) { try { var v = localStorage.getItem("sleepyOwl_" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
+  function save(k, v) { try { localStorage.setItem("sleepyOwl_" + k, JSON.stringify(v)); } catch (e) {} }
+
+  var S = {
+    stars: load("stars", 0),
+    goal: load("goal", 15),
+    reward: load("reward", "2-minute dance break!"),
+    threshold: load("threshold", 0.55),
+    grace: load("grace", 4)
+  };
+
+  /* ---------- elements ---------- */
+  var $ = function (id) { return document.getElementById(id); };
+  var el = {
+    stage: $("stage"), caption: $("caption"), sub: $("sub"), micMsg: $("micMsg"),
+    meterFill: $("meterFill"), marker: $("marker"),
+    startBtn: $("startBtn"), stopBtn: $("stopBtn"),
+    goalText: $("goalText"), goalFill: $("goalFill"),
+    results: $("results"), resTitle: $("resTitle"), starsBig: $("starsBig"), resPct: $("resPct"), reward: $("reward"),
+    nextBtn: $("nextBtn"), newGoalBtn: $("newGoalBtn"),
+    settings: $("settings"), thresh: $("thresh"), graceIn: $("graceIn"), goalIn: $("goalIn"), rewardIn: $("rewardIn"),
+    calBtn: $("calBtn"), calStatus: $("calStatus")
+  };
+
+  /* ---------- audio ---------- */
+  var ctx = null, analyser = null, buf = null, micOn = false;
+
+  function startMic() {
+    if (micOn) { if (ctx && ctx.state === "suspended") ctx.resume(); return Promise.resolve(true); }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showMicError("This page can't use the microphone here. Open it from a secure (https) link, like your App Hub, instead of from the Files app.");
+      return Promise.resolve(false);
+    }
+    return navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    }).then(function (stream) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      ctx = new AC();
+      var src = ctx.createMediaStreamSource(stream);
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      src.connect(analyser);
+      buf = new Float32Array(analyser.fftSize);
+      micOn = true;
+      el.micMsg.classList.add("hidden");
+      return ctx.resume().then(function () { return true; });
+    }).catch(function (e) {
+      showMicError("The microphone is blocked. On the iPad: Settings > Safari > Microphone > Allow, then reload. (" + (e && e.name ? e.name : "error") + ")");
+      return false;
+    });
+  }
+
+  function showMicError(msg) {
+    el.micMsg.textContent = msg;
+    el.micMsg.classList.remove("hidden");
+  }
+
+  // 0..1 loudness from -70 dB to -15 dB
+  function readLevel() {
+    if (!micOn) return 0;
+    analyser.getFloatTimeDomainData(buf);
+    var sum = 0;
+    for (var i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+    var rms = Math.sqrt(sum / buf.length);
+    var db = 20 * Math.log10(rms + 1e-8);
+    return Math.max(0, Math.min(1, (db + 70) / 55));
+  }
+
+  /* ---------- game state ---------- */
+  var mode = "idle";          // idle | grace | live | calibrating | result
+  var lvl = 0;                // smoothed level
+  var calm = 1;               // owl calmness 0..1
+  var runAbove = 0;           // seconds continuously above threshold
+  var liveTime = 0, loudTime = 0, graceLeft = 0;
+  var calSamples = [], calLeft = 0;
+  var lastT = performance.now();
+
+  function owlState() {
+    if (calm > 0.66) return "sleeping";
+    if (calm > 0.33) return "stirring";
+    return "awake";
+  }
+
+  function setCaption() {
+    var st = owlState();
+    if (mode === "calibrating") {
+      el.caption.textContent = "Calibrating...";
+      el.sub.textContent = "Do a normal take. Class stays silent for " + Math.ceil(calLeft) + "...";
+      return;
+    }
+    if (mode === "grace") {
+      el.caption.textContent = "Get settled...";
+      el.sub.textContent = "Starting in " + Math.ceil(graceLeft) + "";
+      return;
+    }
+    if (st === "sleeping") {
+      el.caption.textContent = "Shhh... the owl is sleeping 😴";
+      el.sub.textContent = mode === "live" ? "Keep it quiet!" : "Quiet voices help the owl sleep.";
+    } else if (st === "stirring") {
+      el.caption.textContent = "The owl is waking up...";
+      el.sub.textContent = "Quieter, please!";
+    } else {
+      el.caption.textContent = "Uh oh! The owl woke up!";
+      el.sub.textContent = "Whisper-quiet to help it sleep again.";
+    }
+  }
+
+  var lastStateClass = "";
+  function applyOwlClass() {
+    var c = owlState();
+    if (c !== lastStateClass) {
+      el.stage.classList.remove("sleeping", "stirring", "awake");
+      el.stage.classList.add(c);
+      lastStateClass = c;
+    }
+  }
+
+  /* ---------- main loop ---------- */
+  function tick(now) {
+    var dt = Math.min(0.1, (now - lastT) / 1000);
+    lastT = now;
+
+    var raw = readLevel();
+    lvl += (raw - lvl) * (raw > lvl ? 0.35 : 0.07);
+
+    var above = lvl > S.threshold;
+    if (above) runAbove += dt; else runAbove = 0;
+    var sustained = runAbove > 0.35;
+
+    if (mode === "calibrating") {
+      calSamples.push(lvl);
+      calLeft -= dt;
+      if (calLeft <= 0) finishCalibration();
+    } else {
+      calm += (sustained ? -0.8 : 0.35) * dt;
+      calm = Math.max(0, Math.min(1, calm));
+    }
+
+    if (mode === "grace") {
+      graceLeft -= dt;
+      if (graceLeft <= 0) { mode = "live"; liveTime = 0; loudTime = 0; }
+    } else if (mode === "live") {
+      liveTime += dt;
+      if (sustained) loudTime += dt;
+    }
+
+    // meter
+    el.meterFill.style.width = (lvl * 100).toFixed(1) + "%";
+    el.meterFill.style.background = above ? "var(--bad)" : "var(--good)";
+    el.marker.style.left = (S.threshold * 100) + "%";
+
+    applyOwlClass();
+    setCaption();
+    drawSnow(dt);
+    requestAnimationFrame(tick);
+  }
+
+  /* ---------- rounds ---------- */
+  function startRound() {
+    startMic().then(function (ok) {
+      if (!ok) return;
+      requestWake();
+      calm = 1; runAbove = 0; lvl = 0;
+      graceLeft = S.grace;
+      loudTime = 0; liveTime = 0;
+      mode = S.grace > 0 ? "grace" : "live";
+      el.startBtn.classList.add("hidden");
+      el.stopBtn.classList.remove("hidden");
+    });
+  }
+
+  function endRound() {
+    if (mode !== "live" && mode !== "grace") return;
+    var pct = liveTime > 0.5 ? Math.max(0, 1 - loudTime / liveTime) : 1;
+    var n = pct >= 0.8 ? 3 : pct >= 0.6 ? 2 : pct >= 0.35 ? 1 : 0;
+    var titles = ["Let's try again!", "Nice try!", "Great job!", "SUPER QUIET! 🎉"];
+    el.resTitle.textContent = titles[n];
+    el.starsBig.textContent = n > 0 ? new Array(n + 1).join("⭐") : "💤";
+    el.resPct.textContent = "Quiet " + Math.round(pct * 100) + "% of the round";
+    var before = S.stars;
+    S.stars += n;
+    save("stars", S.stars);
+    updateGoal();
+    if (before < S.goal && S.stars >= S.goal) {
+      el.reward.textContent = "🎉 Goal reached! " + S.reward;
+      el.reward.classList.remove("hidden");
+      el.newGoalBtn.classList.remove("hidden");
+      el.nextBtn.classList.add("hidden");
+      burst();
+    } else {
+      el.reward.classList.add("hidden");
+      el.newGoalBtn.classList.add("hidden");
+      el.nextBtn.classList.remove("hidden");
+      if (n === 3) burst();
+    }
+    mode = "result";
+    el.results.classList.remove("hidden");
+    el.stopBtn.classList.add("hidden");
+  }
+
+  function backToIdle() {
+    el.results.classList.add("hidden");
+    el.startBtn.classList.remove("hidden");
+    mode = "idle";
+    calm = 1;
+  }
+
+  function updateGoal() {
+    var shown = Math.min(S.stars, S.goal);
+    el.goalText.textContent = S.stars + " / " + S.goal + (S.stars >= S.goal ? "  🎉" : "");
+    el.goalFill.style.width = Math.min(100, (shown / S.goal) * 100) + "%";
+  }
+
+  /* ---------- calibration ---------- */
+  function startCalibration() {
+    startMic().then(function (ok) {
+      if (!ok) return;
+      el.settings.classList.add("hidden");
+      el.results.classList.add("hidden");
+      el.startBtn.classList.add("hidden");
+      el.stopBtn.classList.add("hidden");
+      calSamples = []; calLeft = 5; mode = "calibrating";
+    });
+  }
+  function finishCalibration() {
+    calSamples.sort(function (a, b) { return a - b; });
+    var p90 = calSamples.length ? calSamples[Math.floor(calSamples.length * 0.9)] : 0.4;
+    S.threshold = Math.max(0.12, Math.min(0.95, p90 + 0.10));
+    save("threshold", S.threshold);
+    el.thresh.value = Math.round(S.threshold * 100);
+    el.calStatus.textContent = "Done. Quiet line set to " + Math.round(S.threshold * 100) + ".";
+    mode = "idle";
+    calm = 1;
+    el.startBtn.classList.remove("hidden");
+    el.settings.classList.remove("hidden");
+  }
+
+  /* ---------- settings ---------- */
+  $("gearBtn").addEventListener("click", function () {
+    el.thresh.value = Math.round(S.threshold * 100);
+    el.graceIn.value = S.grace;
+    el.goalIn.value = S.goal;
+    el.rewardIn.value = S.reward;
+    el.calStatus.textContent = "";
+    el.settings.classList.remove("hidden");
+    startMic();
+  });
+  $("closeSet").addEventListener("click", function () {
+    S.grace = Math.max(0, Math.min(15, parseInt(el.graceIn.value, 10) || 0));
+    S.goal = Math.max(1, parseInt(el.goalIn.value, 10) || 15);
+    S.reward = el.rewardIn.value || "A fun surprise!";
+    save("grace", S.grace); save("goal", S.goal); save("reward", S.reward);
+    updateGoal();
+    el.settings.classList.add("hidden");
+  });
+  el.thresh.addEventListener("input", function () {
+    S.threshold = parseInt(el.thresh.value, 10) / 100;
+    save("threshold", S.threshold);
+  });
+  el.calBtn.addEventListener("click", startCalibration);
+  $("resetBtn").addEventListener("click", function () {
+    if (confirm("Reset class stars to 0?")) { S.stars = 0; save("stars", 0); updateGoal(); }
+  });
+
+  el.startBtn.addEventListener("click", startRound);
+  el.stopBtn.addEventListener("click", endRound);
+  el.nextBtn.addEventListener("click", backToIdle);
+  el.newGoalBtn.addEventListener("click", function () {
+    S.stars = Math.max(0, S.stars - S.goal);
+    save("stars", S.stars);
+    updateGoal();
+    backToIdle();
+  });
+
+  /* ---------- keep screen awake ---------- */
+  function requestWake() {
+    try { if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(function () {}); } catch (e) {}
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && micOn) requestWake();
+  });
+
+  /* ---------- snow + confetti ---------- */
+  var cv = $("snow"), g = cv.getContext("2d");
+  var W = 0, H = 0, flakes = [], confetti = [];
+  function resize() {
+    var r = window.devicePixelRatio || 1;
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = W * r; cv.height = H * r;
+    g.setTransform(r, 0, 0, r, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+  for (var i = 0; i < 140; i++) {
+    flakes.push({ x: Math.random() * W, y: Math.random() * H, r: 1.5 + Math.random() * 3.5, s: 0.4 + Math.random(), p: Math.random() * 6.28 });
+  }
+  function burst() {
+    var cols = ["#ffd54a", "#ff6b6b", "#5ee08a", "#6bc5ff", "#ff9ff3"];
+    for (var i = 0; i < 120; i++) {
+      confetti.push({ x: W / 2, y: H / 2, vx: (Math.random() - 0.5) * 16, vy: -Math.random() * 14 - 2, c: cols[i % cols.length], life: 1.6 + Math.random() });
+    }
+  }
+  function drawSnow(dt) {
+    g.clearRect(0, 0, W, H);
+    var storm = lvl * 1.0 + (1 - calm) * 1.2;
+    g.fillStyle = "rgba(255,255,255,0.85)";
+    for (var i = 0; i < flakes.length; i++) {
+      var f = flakes[i];
+      f.p += dt * (1 + storm * 4);
+      f.y += (f.s * 30 + storm * 260 * f.s) * dt;
+      f.x += Math.sin(f.p) * (10 + storm * 140) * dt;
+      if (f.y > H + 10) { f.y = -10; f.x = Math.random() * W; }
+      if (f.x < -10) f.x = W + 10; else if (f.x > W + 10) f.x = -10;
+      g.beginPath(); g.arc(f.x, f.y, f.r, 0, 6.283); g.fill();
+    }
+    for (var j = confetti.length - 1; j >= 0; j--) {
+      var c = confetti[j];
+      c.vy += 22 * dt; c.x += c.vx * 60 * dt; c.y += c.vy * 60 * dt; c.life -= dt;
+      if (c.life <= 0) { confetti.splice(j, 1); continue; }
+      g.fillStyle = c.c; g.fillRect(c.x, c.y, 10, 6);
+    }
+  }
+
+  /* ---------- go ---------- */
+  updateGoal();
+  el.marker.style.left = (S.threshold * 100) + "%";
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
